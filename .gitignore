@@ -1,0 +1,23 @@
+node_modules/
+dist/
+.env
+
+# TypeScript incremental output
+*.tsbuildinfo
+
+# Native addon and C/C++ build outputs
+**/build/
+**/Release/
+**/Debug/
+*.node
+*.exp
+*.iobj
+*.ipdb
+*.ilk
+*.pdb
+*.obj
+*.lib
+
+# .NET / C++-CLI build outputs
+**/bin/
+**/obj/

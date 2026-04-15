@@ -1,0 +1,18 @@
+{
+  "name": "@hardware-monitor/native-monitor",
+  "version": "1.0.0",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "scripts": {
+    "bridge:build": "powershell -NoProfile -Command \"& 'C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\MSBuild\\Current\\Bin\\MSBuild.exe' 'bridge-cli/LibreHardwareMonitorBridge.vcxproj' /p:Configuration=Release /p:Platform=x64\"",
+    "bridge:copy": "powershell -NoProfile -Command \"$src='bridge-cli/bin/Release/LibreHardwareMonitorBridge.dll'; $dst='lib/LibreHardwareMonitorBridge.dll'; try { Copy-Item -Path $src -Destination $dst -Force -ErrorAction Stop } catch [System.IO.IOException] { if (Test-Path $dst) { Write-Host 'Warning: LibreHardwareMonitorBridge.dll is in use; keeping current DLL.' } else { throw } }\"",
+    "addon:build": "node-gyp rebuild --directory src",
+    "native:build": "npm run bridge:build && npm run bridge:copy && npm run addon:build",
+    "native:prebuild": "prebuildify --napi --strip"
+  },
+  "devDependencies": {
+    "node-addon-api": "^8.7.0",
+    "node-gyp": "^12.2.0",
+    "prebuildify": "^6.0.1"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "hardware-monitor-monorepo",
+  "private": true,
+  "version": "1.0.0",
+  "main": "index.js",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "stop:project-node": "powershell -NoProfile -Command \"Get-CimInstance Win32_Process -Filter \\\"Name='node.exe'\\\" | Where-Object { $_.CommandLine -match 'hardware-monitor|ts-node-dev|native-monitor|apps/server' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }\"",
+    "dev": "npm run dev -w @hardware-monitor/server",
+    "dev:clean": "npm run stop:project-node && npm run dev",
+    "build": "npm run build -w @hardware-monitor/server",
+    "start": "npm run start -w @hardware-monitor/server",
+    "native:build": "npm run native:build -w @hardware-monitor/native-monitor",
+    "native:build:clean": "npm run stop:project-node && npm run native:build",
+    "run:clean": "npm run stop:project-node && npm run native:build && npm run dev",
+    "native:prebuild": "npm run native:prebuild -w @hardware-monitor/native-monitor"
+  },
+  "author": "Pedro Elias Costa Santos <54581042+PedroEliasCS@users.noreply.github.com>",
+  "license": "MIT"
+}
