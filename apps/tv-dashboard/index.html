@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta http-equiv="Cache-Control" content="no-store" />
+    <title>Hardware Monitor TV</title>
+    <link rel="stylesheet" href="/tv/styles.css" />
+  </head>
+  <body>
+    <main class="screen">
+      <section class="cards">
+        <div class="card card--meta">
+          <div class="metaRow">
+            <div class="leftMeta">
+              <div id="conn" class="conn">OFFLINE</div>
+              <button id="styleBtn" class="styleBtn" type="button" title="Alternar estilo">TEMA</button>
+              <button id="gpuName" class="gpuName" type="button">GPU: --</button>
+            </div>
+            <div id="clock" class="clock">--:--:--</div>
+          </div>
+        </div>
+
+        <div class="card card--telemetry">
+          <div class="telemetryHeader">
+            <div class="label">CPU</div>
+            <div id="cpuTemp" class="value value--temp">--</div>
+          </div>
+          <div class="telemetryGraph">
+            <div id="cpuLoadLabel" class="graphLabel">CPU LOAD (60s)</div>
+            <canvas id="cpuLoadGraph" class="graph" width="640" height="160"></canvas>
+          </div>
+        </div>
+
+        <div class="card card--telemetry">
+          <div class="telemetryHeader">
+            <div class="label">GPU</div>
+            <div id="gpuTemp" class="value value--temp">--</div>
+          </div>
+          <div class="telemetryGraph">
+            <div id="gpuLoadLabel" class="graphLabel">GPU LOAD (60s)</div>
+            <canvas id="gpuLoadGraph" class="graph" width="640" height="160"></canvas>
+          </div>
+        </div>
+
+        <div class="card card--wide">
+          <div class="label">VRAM USED</div>
+          <div class="valueRow">
+            <div id="vramUsed" class="value">--</div>
+            <div class="bar" aria-hidden="true">
+              <div id="vramUsedBar" class="barFill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card card--wide">
+          <div class="label">RAM USED</div>
+          <div class="valueRow">
+            <div id="ramUsed" class="value">--</div>
+            <div class="bar" aria-hidden="true">
+              <div id="ramUsedBar" class="barFill"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <div id="note" class="note">Aguardando dados...</div>
+      </footer>
+    </main>
+
+    <script>
+      (function () {
+        function loadScript(src, next) {
+          var s = document.createElement("script");
+          s.src = src;
+          s.async = true;
+          s.onload = function () {
+            next(true);
+          };
+          s.onerror = function () {
+            next(false);
+          };
+          document.head.appendChild(s);
+        }
+
+        // In packaged builds (Windows .exe), Socket.IO's built-in client route can fail.
+        // Prefer our own copy under /tv, but keep the default fallback for dev.
+        loadScript("/tv/socket.io.js", function (ok) {
+          if (ok) return;
+          loadScript("/socket.io/socket.io.js", function () {});
+        });
+      })();
+    </script>
+    <script src="/tv/tv.js"></script>
+  </body>
+</html>

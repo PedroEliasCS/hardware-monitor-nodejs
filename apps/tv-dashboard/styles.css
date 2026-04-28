@@ -1,0 +1,480 @@
+:root {
+  --bg: #222222;
+  --fg: #999999;
+  --border: #666666;
+  --barFill: var(--fg);
+  --barFillOpacity: 0.78;
+  --gridLine: transparent;
+  --valueFg: var(--fg);
+  --graphBg: transparent;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  letter-spacing: 0.02em;
+  padding-bottom: 140px;
+}
+
+html.theme-brutal body {
+  font-family: Impact, "Arial Black", Arial, sans-serif;
+  letter-spacing: 0.01em;
+}
+
+/* Theme selectors (applied on <html>). Default: theme-terminal */
+html.theme-terminal {
+  --bg: #222222;
+  --fg: #999999;
+  --border: #666666;
+  --barFill: var(--fg);
+  --barFillOpacity: 0.78;
+  --gridLine: transparent;
+  --valueFg: var(--fg);
+}
+
+html.theme-grid {
+  --bg: #333333;
+  --fg: #cfcfcf;
+  --border: #666666;
+  --barFill: #9a9a9a;
+  --barFillOpacity: 0.75;
+  --gridLine: #444444;
+  --valueFg: #ffffff;
+}
+
+html.theme-scope {
+  --bg: #333333;
+  --fg: #dddddd;
+  --border: #bbbbbb;
+  --barFill: transparent;
+  --barFillOpacity: 1;
+  --gridLine: #3a3a3a;
+  --valueFg: var(--fg);
+}
+
+html.theme-brutal {
+  --bg: #777777;
+  --fg: #ffffff;
+  --border: #000000;
+  --barFill: #ffffff;
+  --barFillOpacity: 1;
+  --gridLine: transparent;
+  --valueFg: #ffffff;
+}
+
+html.theme-midgray {
+  /* Very stable mid-gray for CRT audio, low contrast edges */
+  --bg: #5f5f5f;
+  --fg: #1a1a1a;
+  --border: #2a2a2a;
+  --barFill: #1a1a1a;
+  --barFillOpacity: 0.7;
+  --gridLine: transparent;
+  --valueFg: #000000;
+}
+
+html.theme-paper {
+  --bg: #b8b8b8;
+  --fg: #000000;
+  --border: #2f2f2f;
+  --barFill: #2f2f2f;
+  --barFillOpacity: 0.75;
+  --gridLine: transparent;
+  --valueFg: #000000;
+}
+
+html.theme-matrix {
+  --bg: #111111;
+  --fg: #a8a8a8;
+  --border: #666666;
+  --barFill: #9a9a9a;
+  --barFillOpacity: 1;
+  --gridLine: transparent;
+  --valueFg: var(--fg);
+}
+
+html.theme-decoder {
+  --bg: #000000;
+  --fg: #bdbdbd;
+  --border: #666666;
+  --barFill: #bdbdbd;
+  --barFillOpacity: 1;
+  --gridLine: transparent;
+  --valueFg: #ffffff;
+}
+
+html.theme-snow {
+  --bg: #000000;
+  --fg: #d8d8d8;
+  --border: #666666;
+  --barFill: #d8d8d8;
+  --barFillOpacity: 1;
+  --gridLine: transparent;
+  --valueFg: #ffffff;
+}
+
+html.theme-starfield {
+  --bg: #000000;
+  --fg: #d8d8d8;
+  --border: #666666;
+  --barFill: #d8d8d8;
+  --barFillOpacity: 1;
+  --gridLine: transparent;
+  --valueFg: #ffffff;
+}
+
+body {
+  background-image:
+    linear-gradient(var(--gridLine) 1px, transparent 1px),
+    linear-gradient(90deg, var(--gridLine) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: 0 0;
+}
+
+html.theme-matrix body {
+  background-image:
+    linear-gradient(90deg, #000000 1px, transparent 1px),
+    linear-gradient(#000000 1px, transparent 1px),
+    linear-gradient(90deg, #222222 1px, transparent 1px),
+    linear-gradient(#222222 1px, transparent 1px);
+  background-size: 2px 2px, 2px 2px, 2px 2px, 2px 2px;
+  background-position: 0 0, 0 0, 1px 1px, 1px 1px;
+}
+
+html.theme-decoder body,
+html.theme-snow body,
+html.theme-starfield body {
+  background-image: none;
+}
+
+.screen {
+  height: 100%;
+  width: 100%;
+  /* Overscan-safe padding for old CRT TVs (480i). */
+  padding: 20px 118px 110px 118px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  flex: 1;
+}
+
+.card {
+  border: 4px solid var(--border);
+  padding: 14px 16px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 104px;
+}
+
+/* Matrix Decoder: keep content readable over animated bg */
+html.theme-decoder .card {
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(1px);
+}
+
+html.theme-decoder .value--temp {
+  background: #ffffff;
+  color: #000000;
+  padding: 8px 14px;
+  border-radius: 10px;
+}
+
+html.theme-snow .card:not(.card--meta),
+html.theme-starfield .card:not(.card--meta) {
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(1px);
+}
+
+html.theme-brutal .card:not(.card--meta) {
+  background: #000000;
+  border-color: #000000;
+}
+
+html.theme-brutal .label {
+  color: #ffffff;
+}
+
+.card--wide {
+  grid-column: 1 / -1;
+}
+
+.card--telemetry {
+  min-height: 300px;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* Give CPU block a bit more vertical space */
+.cards > .card--telemetry:nth-of-type(2) {
+  min-height: 330px;
+}
+
+.telemetryHeader {
+  padding: 14px 16px 8px 16px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.value--temp {
+  font-size: 64px;
+}
+
+.telemetryGraph {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.graphLabel {
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  padding: 0 16px 8px 16px;
+}
+
+.graph {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 0;
+  flex: 1;
+  pointer-events: auto;
+}
+
+.graphTip {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  padding: 6px 10px;
+  border: 3px solid var(--border);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.72);
+  color: var(--fg);
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  transform: translate(12px, 12px);
+  white-space: nowrap;
+}
+
+html.theme-paper .graphTip,
+html.theme-midgray .graphTip {
+  background: rgba(255, 255, 255, 0.78);
+  color: #000000;
+}
+
+.graphNow {
+  margin-top: 8px;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+
+.card--meta {
+  grid-column: 1 / -1;
+  gap: 10px;
+  padding: 0;
+  /* Don't constrain height; GPU name can be long. */
+  max-height: none;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  justify-content: flex-start;
+}
+
+.metaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 12px;
+}
+
+.conn {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 4px solid var(--border);
+  border-radius: 12px;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+
+.clock {
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.gpuName {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 4px solid var(--border);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--fg);
+  padding: 6px 10px;
+  font-size: 18px;
+  font-weight: 900;
+  text-align: left;
+  width: fit-content;
+  max-width: 560px;
+  cursor: pointer;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 0;
+}
+
+.leftMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.styleBtn {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 4px solid var(--border);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--fg);
+  padding: 2px 8px;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.label {
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+
+.valueRow {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 14px;
+  margin-top: 10px;
+}
+
+.value {
+  font-size: 50px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: var(--valueFg);
+}
+
+/* Wide rows can have long text (e.g. "2492/8188 MB") */
+#vramUsed {
+  font-size: 38px;
+}
+
+.bar {
+  height: 18px;
+  border: 3px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+  background: transparent;
+}
+
+.barFill {
+  height: 100%;
+  width: 0%;
+  background: var(--barFill);
+  opacity: var(--barFillOpacity);
+}
+
+/* Oscilloscope: outline-only bars */
+html.theme-scope .barFill {
+  background: transparent;
+  opacity: 1;
+  border-right: 2px solid #ffffff;
+}
+
+/* Matrix: segmented 10-block bars */
+html.theme-matrix .barFill {
+  background: transparent;
+  opacity: 1;
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--fg) 0,
+    var(--fg) calc(10% - 6px),
+    transparent calc(10% - 6px),
+    transparent 10%
+  );
+}
+
+.barFill[data-ok="0"] {
+  opacity: 0.22;
+}
+
+.footer {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.note {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+@media (max-width: 640px) {
+  .screen {
+    padding: 20px 96px 96px 96px;
+  }
+  .cards {
+    gap: 14px;
+  }
+  .card {
+    padding: 12px 14px;
+    min-height: 96px;
+  }
+  .clock {
+    font-size: 30px;
+  }
+  .conn,
+  .gpuName {
+    font-size: 24px;
+  }
+  .styleBtn {
+    font-size: 18px;
+  }
+  .label {
+    font-size: 28px;
+  }
+  .value {
+    font-size: 46px;
+  }
+}
+

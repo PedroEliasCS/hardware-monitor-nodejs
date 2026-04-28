@@ -2,6 +2,14 @@ node_modules/
 dist/
 .env
 
+# Monorepo build outputs
+**/dist/
+release/
+
+# NPM noise
+.package-lock.json
+.npmrc
+
 # TypeScript incremental output
 *.tsbuildinfo
 

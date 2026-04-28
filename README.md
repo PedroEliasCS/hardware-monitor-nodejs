@@ -9,6 +9,7 @@ Right now, it concentrates tests, prototypes, and experiments to achieve stable 
 
 - Validate CPU, GPU, and fan readings through a native addon + managed bridge.
 - Expose data through an HTTP API for local consumption.
+- Stream the same telemetry in real time over Socket.IO for a small TV dashboard (black & white, 480i).
 - Compare reading paths and fallback strategies to reduce null/zero readings.
 - Focus on the test scenario with Radeon RX 7600 and GeForce RTX 4060 Ti GPUs.
 
@@ -40,6 +41,41 @@ npm run dev
 ```
 
 Main server: `http://localhost:3000`
+
+## Windows: build a standalone `.exe`
+
+This repo can generate a Windows executable for the telemetry server (it serves the TV dashboard at `/tv`).
+
+```bash
+npm install
+npm run exe:build
+```
+
+Artifacts are written to `release/`:
+
+- `release/hardware-monitor.exe`
+- `release/tv-dashboard/*`
+- `release/native-monitor/*` (native addon + bridge DLL)
+
+Run:
+
+- `release/hardware-monitor.exe` (then open `http://localhost:3100/tv`)
+
+## TV Dashboard (Socket.IO + HTML/CSS)
+
+This repo also ships a very small front-end intended for a **black & white CRT TV**:
+
+- Target TV: **Lenoxx TV-605**, **5 inches**, **480i**, **black & white**
+- UI goals: **huge text**, **high contrast**, minimal layout
+
+Open the dashboard:
+
+- `http://localhost:3000/tv`
+
+Socket events:
+
+- `hello`: basic config payload (`target`, `refreshMs`, `timestamp`)
+- `stats`: aggregated telemetry payload (same shape as `GET /stats`)
 
 ## Important Notes
 

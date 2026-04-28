@@ -1,5 +1,9 @@
 import express from "express";
+import { createServer } from "node:http";
+import os from "node:os";
+import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { Server as SocketIOServer } from "socket.io";
 import {
   init,
   readSensors,
@@ -26,6 +30,9 @@ type GpuTelemetry = {
   hardwareName: string;
   temperatureC: number | null;
   loadPercent: number | null;
+  memoryUsedMb: number | null;
+  memoryTotalMb: number | null;
+  memoryUsedPercent: number | null;
 };
 
 type RuntimePrivilege = {
@@ -68,8 +75,28 @@ type ExtendedHardwareStats = HardwareStats & {
 };
 
 const app = express();
-const port = Number(process.env.PORT) || 3000;
+const port = Number(process.env.PORT) || 3100;
 const refreshMs = Number(process.env.HARDWARE_REFRESH_MS) || 500;
+const target = "SmallTV-Ultra";
+
+const httpServer = createServer(app);
+const io = new SocketIOServer(httpServer, {
+  cors: {
+    origin: "*"
+  }
+});
+
+type MemoryTelemetry = {
+  memoryTotalMb: number;
+  memoryUsedMb: number;
+  memoryUsedPercent: number;
+};
+
+let cachedMemory: MemoryTelemetry = {
+  memoryTotalMb: 0,
+  memoryUsedMb: 0,
+  memoryUsedPercent: 0
+};
 
 let cachedStats: ExtendedHardwareStats = {
   cpuLoad: null,
@@ -91,6 +118,29 @@ let cachedStats: ExtendedHardwareStats = {
   },
   gpus: []
 };
+
+function readMemoryTelemetry(): MemoryTelemetry {
+  const total = os.totalmem();
+  const free = os.freemem();
+  const used = Math.max(0, total - free);
+  const toMb = (bytes: number) => Math.round(bytes / (1024 * 1024));
+  const percent = total > 0 ? (used / total) * 100 : 0;
+  return {
+    memoryTotalMb: toMb(total),
+    memoryUsedMb: toMb(used),
+    memoryUsedPercent: Math.max(0, Math.min(100, Math.round(percent)))
+  };
+}
+
+function buildStatsPayload() {
+  return {
+    ...cachedStats,
+    ...cachedMemory,
+    target,
+    refreshMs,
+    timestamp: new Date().toISOString()
+  };
+}
 
 function isFiniteNumber(value: number | null): value is number {
   return typeof value === "number" && Number.isFinite(value);
@@ -184,12 +234,56 @@ function extractGpuTelemetry(sensors: RawSensorEntry[]): GpuTelemetry[] {
         return (b.value ?? 0) - (a.value ?? 0);
       });
 
+    const memoryUsedCandidates = entries
+      .filter(
+        (sensor) =>
+          (sensor.sensorType === "SmallData" || sensor.sensorType === "Data") &&
+          isFiniteNumber(sensor.value) &&
+          sensor.value >= 0 &&
+          /gpu memory used|dedicated memory used|vram used/i.test(sensor.name)
+      )
+      .sort((a, b) => {
+        const scoreA = scoreByName(a.name, ["gpu memory used", "dedicated memory used", "d3d dedicated memory used"]);
+        const scoreB = scoreByName(b.name, ["gpu memory used", "dedicated memory used", "d3d dedicated memory used"]);
+        if (scoreA !== scoreB) {
+          return scoreB - scoreA;
+        }
+        return (b.value ?? 0) - (a.value ?? 0);
+      });
+
+    const memoryTotalCandidates = entries
+      .filter(
+        (sensor) =>
+          (sensor.sensorType === "SmallData" || sensor.sensorType === "Data") &&
+          isFiniteNumber(sensor.value) &&
+          sensor.value > 0 &&
+          /gpu memory total|dedicated memory total|vram total/i.test(sensor.name)
+      )
+      .sort((a, b) => {
+        const scoreA = scoreByName(a.name, ["gpu memory total", "dedicated memory total", "d3d dedicated memory total"]);
+        const scoreB = scoreByName(b.name, ["gpu memory total", "dedicated memory total", "d3d dedicated memory total"]);
+        if (scoreA !== scoreB) {
+          return scoreB - scoreA;
+        }
+        return (b.value ?? 0) - (a.value ?? 0);
+      });
+
+    const memoryUsedMb = memoryUsedCandidates.length > 0 ? (memoryUsedCandidates[0].value as number) : null;
+    const memoryTotalMb = memoryTotalCandidates.length > 0 ? (memoryTotalCandidates[0].value as number) : null;
+    const memoryUsedPercent =
+      isFiniteNumber(memoryUsedMb) && isFiniteNumber(memoryTotalMb) && memoryTotalMb > 0
+        ? Math.max(0, Math.min(100, Math.round((memoryUsedMb / memoryTotalMb) * 100)))
+        : null;
+
     gpus.push({
       id,
       hardwareType: first.hardwareType,
       hardwareName: first.hardwareName,
       temperatureC: temperatureCandidates.length > 0 ? (temperatureCandidates[0].value as number) : null,
-      loadPercent: loadCandidates.length > 0 ? (loadCandidates[0].value as number) : null
+      loadPercent: loadCandidates.length > 0 ? (loadCandidates[0].value as number) : null,
+      memoryUsedMb,
+      memoryTotalMb,
+      memoryUsedPercent
     });
   }
 
@@ -413,15 +507,13 @@ setInterval(() => {
     fanTelemetryFallback,
     gpus
   };
+  cachedMemory = readMemoryTelemetry();
+
+  io.emit("stats", buildStatsPayload());
 }, refreshMs);
 
 app.get("/stats", (_req, res) => {
-  res.json({
-    ...cachedStats,
-    target: "SmallTV-Ultra",
-    refreshMs,
-    timestamp: new Date().toISOString()
-  });
+  res.json(buildStatsPayload());
 });
 
 app.get("/cpu", (_req, res) => {
@@ -472,10 +564,28 @@ app.get("/diag/runtime", (_req, res) => {
 app.get("/", (_req, res) => {
   res.json({
     status: "online",
-    endpoints: ["/stats", "/cpu", "/sensors", "/gpus", "/diag/runtime"],
+    endpoints: ["/stats", "/cpu", "/sensors", "/gpus", "/diag/runtime", "/tv"],
     refreshMs,
     source: cachedStats.source
   });
+});
+
+const tvDashboardDir = (process as any).pkg
+  ? path.join(path.dirname(process.execPath), "tv-dashboard")
+  : path.resolve(__dirname, "../../tv-dashboard");
+app.use("/tv", express.static(tvDashboardDir, { extensions: ["html"] }));
+app.get("/tv", (_req, res) => {
+  res.sendFile(path.join(tvDashboardDir, "index.html"));
+});
+
+io.on("connection", (socket) => {
+  socket.emit("hello", {
+    target,
+    refreshMs,
+    timestamp: new Date().toISOString()
+  });
+
+  socket.emit("stats", buildStatsPayload());
 });
 
 process.on("SIGINT", () => {
@@ -488,7 +598,7 @@ process.on("SIGTERM", () => {
   process.exit(0);
 });
 
-app.listen(port, () => {
+httpServer.listen(port, () => {
   console.log(`Servidor de hardware ativo em http://localhost:${port}`);
   console.log(`Loop de leitura configurado para ${refreshMs}ms`);
 });

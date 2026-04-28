@@ -8,15 +8,17 @@ function ensureBridgeEnvPath() {
     return;
   }
 
-  const bridgePath = path.resolve(__dirname, "lib", "LibreHardwareMonitorBridge.dll");
+  const baseDir = process.pkg ? path.join(path.dirname(process.execPath), "native-monitor") : __dirname;
+  const bridgePath = path.resolve(baseDir, "lib", "LibreHardwareMonitorBridge.dll");
   if (fs.existsSync(bridgePath)) {
     process.env.LHM_BRIDGE_PATH = bridgePath;
   }
 }
 
 function resolveAddonPath() {
+  const baseDir = process.pkg ? path.join(path.dirname(process.execPath), "native-monitor") : __dirname;
   const candidatePaths = [
-    path.resolve(__dirname, "src", "build", "Release", "native_monitor.node"),
+    path.resolve(baseDir, "src", "build", "Release", "native_monitor.node"),
     path.resolve(process.cwd(), "packages", "native-monitor", "src", "build", "Release", "native_monitor.node")
   ];
 

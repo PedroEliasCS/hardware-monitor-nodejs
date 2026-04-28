@@ -16,8 +16,12 @@
     "native:build": "npm run native:build -w @hardware-monitor/native-monitor",
     "native:build:clean": "npm run stop:project-node && npm run native:build",
     "run:clean": "npm run stop:project-node && npm run native:build && npm run dev",
-    "native:prebuild": "npm run native:prebuild -w @hardware-monitor/native-monitor"
+    "native:prebuild": "npm run native:prebuild -w @hardware-monitor/native-monitor",
+    "exe:build": "node tools/build-exe.mjs"
   },
   "author": "Pedro Elias Costa Santos <54581042+PedroEliasCS@users.noreply.github.com>",
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "pkg": "^5.8.1"
+  }
 }
