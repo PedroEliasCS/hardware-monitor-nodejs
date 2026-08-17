@@ -16,6 +16,8 @@ Main hardware telemetry server.
 - `GET /sensors` raw sensor list
 - `GET /gpus` GPU list + primary GPU
 - `GET /diag/runtime` environment diagnostics
+- `GET /tv` CRT TV dashboard
+- `GET /desktop` large-screen desktop dashboard
 
 ## Main Dependency
 

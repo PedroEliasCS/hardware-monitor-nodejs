@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Cache-Control" content="no-store" />
+    <title>Hardware Monitor Desktop</title>
+    <link rel="stylesheet" href="/desktop/styles.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brandMark">HW</span>
+          <div>
+            <div class="brandTitle">HARDWARE MONITOR</div>
+            <div id="hostname" class="brandHost">--</div>
+          </div>
+        </div>
+        <div class="topMeta">
+          <div id="cpuModel" class="chip">CPU --</div>
+          <div id="gpuChip" class="chip chip--btn" role="button" tabindex="0">GPU --</div>
+          <div id="uptime" class="chip">UP --</div>
+          <div id="fanChip" class="chip">FAN --</div>
+        </div>
+        <div class="topRight">
+          <div id="conn" class="conn">OFFLINE</div>
+          <div class="themeMenu">
+            <button id="themeBtn" class="themeBtn" type="button" aria-haspopup="listbox">TEMA</button>
+            <div id="themeList" class="themeList" role="listbox"></div>
+          </div>
+          <div id="clock" class="clock">--:--:--</div>
+        </div>
+      </header>
+
+      <main class="board">
+        <section class="panel panel--cpu">
+          <div class="panelHead">
+            <span class="kicker">CPU</span>
+            <span id="cpuName" class="muted">--</span>
+          </div>
+          <div class="hero">
+            <div id="cpuRing" class="ring ring--cpu" style="--p: 0">
+              <div id="cpuLoad" class="ringValue">--</div>
+              <div class="ringLabel">CARGA</div>
+            </div>
+            <div class="heroStats">
+              <div class="stat">
+                <div class="statLabel">TEMP</div>
+                <div id="cpuTemp" class="statValue">--</div>
+              </div>
+              <div class="stat">
+                <div class="statLabel">POTÊNCIA</div>
+                <div id="cpuPower" class="statValue">--</div>
+              </div>
+              <div class="stat">
+                <div class="statLabel">CLOCK</div>
+                <div id="cpuClock" class="statValue">--</div>
+              </div>
+              <div class="stat">
+                <div class="statLabel">VID</div>
+                <div id="cpuVid" class="statValue">--</div>
+              </div>
+            </div>
+          </div>
+          <canvas id="cpuChart" class="chart" width="640" height="160"></canvas>
+        </section>
+
+        <section class="panel panel--gpu">
+          <div class="panelHead">
+            <span class="kicker">GPU</span>
+            <span id="gpuName" class="muted">--</span>
+          </div>
+          <div class="hero">
+            <div id="gpuRing" class="ring ring--gpu" style="--p: 0">
+              <div id="gpuLoad" class="ringValue">--</div>
+              <div class="ringLabel">CARGA</div>
+            </div>
+            <div class="heroStats">
+              <div class="stat">
+                <div class="statLabel">TEMP</div>
+                <div id="gpuTemp" class="statValue">--</div>
+              </div>
+              <div class="stat">
+                <div class="statLabel">HOTSPOT</div>
+                <div id="gpuHotspot" class="statValue">--</div>
+              </div>
+              <div class="stat">
+                <div class="statLabel">POTÊNCIA</div>
+                <div id="gpuPower" class="statValue">--</div>
+              </div>
+              <div class="stat">
+                <div class="statLabel">CORE / MEM</div>
+                <div id="gpuClock" class="statValue">--</div>
+              </div>
+            </div>
+          </div>
+          <div class="vramRow">
+            <div class="statLabel">VRAM</div>
+            <div id="vramText" class="statValue statValue--sm">--</div>
+            <div class="bar"><div id="vramBar" class="barFill barFill--gpu"></div></div>
+          </div>
+          <canvas id="gpuChart" class="chart" width="640" height="160"></canvas>
+        </section>
+
+        <section class="panel panel--ram">
+          <div class="panelHead">
+            <span class="kicker">MEMÓRIA</span>
+            <span id="ramText" class="muted">--</span>
+          </div>
+          <div class="hero hero--ram">
+            <div id="ramRing" class="ring ring--ram" style="--p: 0">
+              <div id="ramLoad" class="ringValue">--</div>
+              <div class="ringLabel">USO</div>
+            </div>
+            <div class="heroStats">
+              <div class="stat">
+                <div class="statLabel">USADA</div>
+                <div id="ramUsed" class="statValue">--</div>
+              </div>
+              <div class="stat">
+                <div class="statLabel">TOTAL</div>
+                <div id="ramTotal" class="statValue">--</div>
+              </div>
+              <div class="stat">
+                <div class="statLabel">LIVRE</div>
+                <div id="ramFree" class="statValue">--</div>
+              </div>
+            </div>
+          </div>
+          <canvas id="ramChart" class="chart" width="420" height="160"></canvas>
+        </section>
+
+        <section class="panel panel--cores span-3">
+          <div class="panelHead">
+            <span class="kicker">NÚCLEOS</span>
+            <span id="coreCount" class="muted">--</span>
+          </div>
+          <div id="cores" class="cores"></div>
+        </section>
+
+        <section class="panel panel--temps">
+          <div class="panelHead">
+            <span class="kicker">TEMPERATURAS</span>
+          </div>
+          <div id="temps" class="sensorList"></div>
+          <div class="netBlock">
+            <div class="sideHead" id="netHead">REDE</div>
+            <div class="netStrip">
+              <div class="netStat">
+                <div class="statLabel">↓ DOWNLOAD</div>
+                <div id="netDown" class="statValue">--</div>
+              </div>
+              <div class="netStat">
+                <div class="statLabel">↑ UPLOAD</div>
+                <div id="netUp" class="statValue">--</div>
+              </div>
+            </div>
+            <canvas id="netChart" class="chart chart--net" width="420" height="80"></canvas>
+          </div>
+        </section>
+
+        <section class="panel panel--electric">
+          <div class="panelHead">
+            <span class="kicker">POTÊNCIA</span>
+          </div>
+          <div id="powers" class="sensorList"></div>
+          <div class="sideHead" id="engineHead">MOTORES GPU</div>
+          <div id="engines" class="engineList"></div>
+        </section>
+
+        <section class="panel panel--sys">
+          <div class="panelHead">
+            <span class="kicker">SISTEMA</span>
+          </div>
+          <div class="sysBody">
+            <div class="sysChartWrap">
+              <div class="legend legend--chart">
+                <span class="leg leg--cpu">CPU</span>
+                <span class="leg leg--gpu">GPU</span>
+                <span class="leg leg--ram">RAM</span>
+              </div>
+              <canvas id="sysChart" class="chart chart--sys" width="720" height="180"></canvas>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="foot">
+        <div id="note" class="note">Aguardando dados...</div>
+        <a class="tvLink" href="/tv">abrir /tv</a>
+      </footer>
+    </div>
+
+    <script>
+      (function () {
+        function loadScript(src, next) {
+          var s = document.createElement("script");
+          s.src = src;
+          s.async = true;
+          s.onload = function () { next(true); };
+          s.onerror = function () { next(false); };
+          document.head.appendChild(s);
+        }
+        loadScript("/desktop/socket.io.js", function (ok) {
+          if (ok) return;
+          loadScript("/socket.io/socket.io.js", function () {});
+        });
+      })();
+    </script>
+    <script src="/desktop/desktop.js"></script>
+  </body>
+</html>

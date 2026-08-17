@@ -6,7 +6,7 @@ This document describes the current architecture (still evolving) of the monorep
 
 ```mermaid
 flowchart LR
-  A[Local client / script / dashboard] --> B[apps/server - Express API]
+  A[Local client / TV / desktop dashboard] --> B[apps/server - Express API]
   B --> C[packages/native-monitor - JS loader]
   C --> D[native_monitor.node - N-API C++]
   D --> E[Bridge C++/CLI]
@@ -30,6 +30,8 @@ Main endpoints:
 - `GET /sensors`
 - `GET /gpus`
 - `GET /diag/runtime`
+- `GET /tv`
+- `GET /desktop`
 
 ### 2) packages/native-monitor
 

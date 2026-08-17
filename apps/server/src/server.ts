@@ -9,9 +9,30 @@ import {
   readSensors,
   readAllSensors,
   shutdown,
-  HardwareStats,
-  RawSensorEntry
+  HardwareStats
 } from "@hardware-monitor/native-monitor";
+import {
+  CpuDesktopTelemetry,
+  DiskTelemetry,
+  FanTelemetry,
+  GpuDesktopTelemetry,
+  HostTelemetry,
+  NamedSensorTelemetry,
+  NetworkAdapterTelemetry,
+  VolumeTelemetry,
+  extractClocks,
+  extractCpuDesktop,
+  extractDisks,
+  extractFanFallback,
+  extractFans,
+  extractGpuDesktop,
+  extractNetwork,
+  extractPowers,
+  extractTemperatures,
+  extractVoltages,
+  isFiniteNumber
+} from "./telemetry";
+import { readNetwork, readVolumes, startBackgroundPoll } from "./osPoll";
 
 type CpuTelemetryFallback = {
   cpuCoreMaxLoadPercent: number | null;
@@ -24,16 +45,7 @@ type FanTelemetryFallback = {
   chassisFanRpm: number | null;
 };
 
-type GpuTelemetry = {
-  id: string;
-  hardwareType: string;
-  hardwareName: string;
-  temperatureC: number | null;
-  loadPercent: number | null;
-  memoryUsedMb: number | null;
-  memoryTotalMb: number | null;
-  memoryUsedPercent: number | null;
-};
+type GpuTelemetry = GpuDesktopTelemetry;
 
 type RuntimePrivilege = {
   name: string;
@@ -72,6 +84,16 @@ type ExtendedHardwareStats = HardwareStats & {
   cpuTelemetryFallback: CpuTelemetryFallback;
   fanTelemetryFallback: FanTelemetryFallback;
   gpus: GpuTelemetry[];
+  cpuDesktop: CpuDesktopTelemetry;
+  disks: DiskTelemetry[];
+  network: NetworkAdapterTelemetry[];
+  fans: FanTelemetry[];
+  temperatures: NamedSensorTelemetry[];
+  powers: NamedSensorTelemetry[];
+  clocks: NamedSensorTelemetry[];
+  voltages: NamedSensorTelemetry[];
+  volumes: VolumeTelemetry[];
+  host: HostTelemetry;
 };
 
 const app = express();
@@ -98,6 +120,28 @@ let cachedMemory: MemoryTelemetry = {
   memoryUsedPercent: 0
 };
 
+function readHostTelemetry(): HostTelemetry {
+  const cpus = os.cpus();
+  return {
+    hostname: os.hostname(),
+    uptimeSec: os.uptime(),
+    platform: os.platform(),
+    arch: os.arch(),
+    cpuModel: cpus[0]?.model?.trim() || "CPU",
+    cpuCount: Math.max(1, cpus.length)
+  };
+}
+
+const emptyCpuDesktop: CpuDesktopTelemetry = {
+  name: null,
+  loadPercent: null,
+  temperatureC: null,
+  powerW: null,
+  clockMhz: null,
+  vidV: null,
+  cores: []
+};
+
 let cachedStats: ExtendedHardwareStats = {
   cpuLoad: null,
   cpuTemperatureC: null,
@@ -116,7 +160,17 @@ let cachedStats: ExtendedHardwareStats = {
     cpuFanRpm: null,
     chassisFanRpm: null
   },
-  gpus: []
+  gpus: [],
+  cpuDesktop: emptyCpuDesktop,
+  disks: [],
+  network: [],
+  fans: [],
+  temperatures: [],
+  powers: [],
+  clocks: [],
+  voltages: [],
+  volumes: [],
+  host: readHostTelemetry()
 };
 
 function readMemoryTelemetry(): MemoryTelemetry {
@@ -136,158 +190,29 @@ function buildStatsPayload() {
   return {
     ...cachedStats,
     ...cachedMemory,
+    host: readHostTelemetry(),
     target,
     refreshMs,
     timestamp: new Date().toISOString()
   };
 }
 
-function isFiniteNumber(value: number | null): value is number {
-  return typeof value === "number" && Number.isFinite(value);
-}
-
-function extractCpuTelemetryFallback(sensors: RawSensorEntry[]): CpuTelemetryFallback {
-  const cpuSensors = sensors.filter((sensor) => sensor.hardwareType === "Cpu");
-
-  const cpuCoreMaxLoad = cpuSensors.find(
-    (sensor) =>
-      sensor.sensorType === "Load" &&
-      (sensor.identifier === "/amdcpu/0/load/1" || /cpu core max/i.test(sensor.name))
-  );
-
-  const cpuPackagePower = cpuSensors.find(
-    (sensor) =>
-      sensor.sensorType === "Power" &&
-      (sensor.identifier === "/amdcpu/0/power/0" || /^package$/i.test(sensor.name))
-  );
-
-  const cpuCoreVid = cpuSensors.find(
-    (sensor) =>
-      sensor.sensorType === "Voltage" &&
-      (/vid/i.test(sensor.name) || /\/amdcpu\/0\/voltage\//i.test(sensor.identifier))
-  );
+function cpuFallbackFromDesktop(cpu: CpuDesktopTelemetry): CpuTelemetryFallback {
+  const coreMax = cpu.cores.reduce<number | null>((max, core) => {
+    if (!isFiniteNumber(core.loadPercent)) {
+      return max;
+    }
+    if (!isFiniteNumber(max)) {
+      return core.loadPercent;
+    }
+    return Math.max(max, core.loadPercent);
+  }, null);
 
   return {
-    cpuCoreMaxLoadPercent: isFiniteNumber(cpuCoreMaxLoad?.value ?? null) ? cpuCoreMaxLoad!.value : null,
-    cpuPackagePowerW: isFiniteNumber(cpuPackagePower?.value ?? null) ? cpuPackagePower!.value : null,
-    cpuCoreVidV: isFiniteNumber(cpuCoreVid?.value ?? null) ? cpuCoreVid!.value : null
+    cpuCoreMaxLoadPercent: coreMax,
+    cpuPackagePowerW: cpu.powerW,
+    cpuCoreVidV: cpu.vidV
   };
-}
-
-function sensorIdentifierPrefix(sensor: RawSensorEntry): string {
-  const parts = sensor.identifier.split("/").filter((part) => part.length > 0);
-  if (parts.length >= 2) {
-    return `/${parts[0]}/${parts[1]}`;
-  }
-
-  return `${sensor.hardwareType}:${sensor.hardwareName}`;
-}
-
-function scoreByName(name: string, terms: string[]): number {
-  const lower = name.toLowerCase();
-  let score = 0;
-  for (let i = 0; i < terms.length; i += 1) {
-    if (lower.includes(terms[i])) {
-      score += (terms.length - i) * 10;
-    }
-  }
-  return score;
-}
-
-function extractGpuTelemetry(sensors: RawSensorEntry[]): GpuTelemetry[] {
-  const gpuSensors = sensors.filter((sensor) => /^Gpu/i.test(sensor.hardwareType));
-  const grouped = new Map<string, RawSensorEntry[]>();
-
-  for (const sensor of gpuSensors) {
-    const id = sensorIdentifierPrefix(sensor);
-    const bucket = grouped.get(id);
-    if (bucket) {
-      bucket.push(sensor);
-    } else {
-      grouped.set(id, [sensor]);
-    }
-  }
-
-  const gpus: GpuTelemetry[] = [];
-  for (const [id, entries] of grouped.entries()) {
-    const first = entries[0];
-
-    const temperatureCandidates = entries
-      .filter((sensor) => sensor.sensorType === "Temperature" && isFiniteNumber(sensor.value) && sensor.value > 0)
-      .sort((a, b) => {
-        const scoreA = scoreByName(a.name, ["gpu core", "core", "hot spot", "junction", "edge", "temp"]);
-        const scoreB = scoreByName(b.name, ["gpu core", "core", "hot spot", "junction", "edge", "temp"]);
-        if (scoreA !== scoreB) {
-          return scoreB - scoreA;
-        }
-        return (b.value ?? 0) - (a.value ?? 0);
-      });
-
-    const loadCandidates = entries
-      .filter((sensor) => sensor.sensorType === "Load" && isFiniteNumber(sensor.value) && sensor.value >= 0)
-      .sort((a, b) => {
-        const scoreA = scoreByName(a.name, ["gpu core", "gpu", "core", "total", "d3d", "3d"]);
-        const scoreB = scoreByName(b.name, ["gpu core", "gpu", "core", "total", "d3d", "3d"]);
-        if (scoreA !== scoreB) {
-          return scoreB - scoreA;
-        }
-        return (b.value ?? 0) - (a.value ?? 0);
-      });
-
-    const memoryUsedCandidates = entries
-      .filter(
-        (sensor) =>
-          (sensor.sensorType === "SmallData" || sensor.sensorType === "Data") &&
-          isFiniteNumber(sensor.value) &&
-          sensor.value >= 0 &&
-          /gpu memory used|dedicated memory used|vram used/i.test(sensor.name)
-      )
-      .sort((a, b) => {
-        const scoreA = scoreByName(a.name, ["gpu memory used", "dedicated memory used", "d3d dedicated memory used"]);
-        const scoreB = scoreByName(b.name, ["gpu memory used", "dedicated memory used", "d3d dedicated memory used"]);
-        if (scoreA !== scoreB) {
-          return scoreB - scoreA;
-        }
-        return (b.value ?? 0) - (a.value ?? 0);
-      });
-
-    const memoryTotalCandidates = entries
-      .filter(
-        (sensor) =>
-          (sensor.sensorType === "SmallData" || sensor.sensorType === "Data") &&
-          isFiniteNumber(sensor.value) &&
-          sensor.value > 0 &&
-          /gpu memory total|dedicated memory total|vram total/i.test(sensor.name)
-      )
-      .sort((a, b) => {
-        const scoreA = scoreByName(a.name, ["gpu memory total", "dedicated memory total", "d3d dedicated memory total"]);
-        const scoreB = scoreByName(b.name, ["gpu memory total", "dedicated memory total", "d3d dedicated memory total"]);
-        if (scoreA !== scoreB) {
-          return scoreB - scoreA;
-        }
-        return (b.value ?? 0) - (a.value ?? 0);
-      });
-
-    const memoryUsedMb = memoryUsedCandidates.length > 0 ? (memoryUsedCandidates[0].value as number) : null;
-    const memoryTotalMb = memoryTotalCandidates.length > 0 ? (memoryTotalCandidates[0].value as number) : null;
-    const memoryUsedPercent =
-      isFiniteNumber(memoryUsedMb) && isFiniteNumber(memoryTotalMb) && memoryTotalMb > 0
-        ? Math.max(0, Math.min(100, Math.round((memoryUsedMb / memoryTotalMb) * 100)))
-        : null;
-
-    gpus.push({
-      id,
-      hardwareType: first.hardwareType,
-      hardwareName: first.hardwareName,
-      temperatureC: temperatureCandidates.length > 0 ? (temperatureCandidates[0].value as number) : null,
-      loadPercent: loadCandidates.length > 0 ? (loadCandidates[0].value as number) : null,
-      memoryUsedMb,
-      memoryTotalMb,
-      memoryUsedPercent
-    });
-  }
-
-  return gpus.sort((a, b) => a.id.localeCompare(b.id));
 }
 
 function pickPrimaryGpu(gpus: GpuTelemetry[]): GpuTelemetry | null {
@@ -327,42 +252,6 @@ function pickPrimaryGpu(gpus: GpuTelemetry[]): GpuTelemetry | null {
   });
 
   return sorted[0] ?? null;
-}
-
-function extractFanTelemetryFallback(sensors: RawSensorEntry[]): FanTelemetryFallback {
-  const fanSensors = sensors.filter(
-    (sensor) => sensor.sensorType === "Fan" && isFiniteNumber(sensor.value) && sensor.value > 0
-  );
-
-  const scoreFan = (sensor: RawSensorEntry, hints: string[]): number => {
-    const nameScore = scoreByName(sensor.name, hints);
-    const boardBonus = /Motherboard|SuperIO|EmbeddedController|Controller/i.test(sensor.hardwareType) ? 15 : 0;
-    const rpmBonus = isFiniteNumber(sensor.value) ? Math.min(sensor.value, 5000) / 100 : 0;
-    return nameScore + boardBonus + rpmBonus;
-  };
-
-  const cpuHints = ["cpu fan", "cpu", "pump", "aio", "water"];
-  const chassisHints = ["chassis", "system", "sys", "case", "rear", "front", "top"];
-
-  const sortedByRpm = [...fanSensors].sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
-  const cpuCandidate = [...fanSensors]
-    .sort((a, b) => scoreFan(b, cpuHints) - scoreFan(a, cpuHints))
-    .find((sensor) => scoreFan(sensor, cpuHints) > 0);
-
-  const chassisCandidate = [...fanSensors]
-    .sort((a, b) => scoreFan(b, chassisHints) - scoreFan(a, chassisHints))
-    .find((sensor) => scoreFan(sensor, chassisHints) > 0 && sensor.identifier !== cpuCandidate?.identifier);
-
-  const cpuFallback = cpuCandidate ?? sortedByRpm[0] ?? null;
-  const chassisFallback =
-    chassisCandidate ??
-    sortedByRpm.find((sensor) => sensor.identifier !== cpuFallback?.identifier) ??
-    null;
-
-  return {
-    cpuFanRpm: cpuFallback && isFiniteNumber(cpuFallback.value) ? cpuFallback.value : null,
-    chassisFanRpm: chassisFallback && isFiniteNumber(chassisFallback.value) ? chassisFallback.value : null
-  };
 }
 
 function parseJsonSafe<T>(text: string): T | null {
@@ -486,14 +375,26 @@ try {
   console.error(error instanceof Error ? error.message : error);
 }
 
+startBackgroundPoll(readVolumes, (volumes) => {
+  cachedStats = { ...cachedStats, volumes };
+}, 10000);
+
+let osNetwork: NetworkAdapterTelemetry[] = [];
+startBackgroundPoll(readNetwork, (network) => {
+  osNetwork = network;
+}, 1000);
+
 setInterval(() => {
   const nextStats = readSensors();
   const raw = readAllSensors();
-  const fanTelemetryFallback = extractFanTelemetryFallback(raw.sensors);
-  const gpus = extractGpuTelemetry(raw.sensors);
+  const fanTelemetryFallback = extractFanFallback(raw.sensors);
+  const gpus = extractGpuDesktop(raw.sensors);
   const primaryGpu = pickPrimaryGpu(gpus);
+  const cpuDesktop = extractCpuDesktop(raw.sensors, nextStats.cpuLoad, nextStats.cpuTemperatureC);
+  const fromLibreNet = extractNetwork(raw.sensors);
 
   cachedStats = {
+    ...cachedStats,
     ...nextStats,
     cpuFanRpm: isFiniteNumber(nextStats.cpuFanRpm) ? nextStats.cpuFanRpm : fanTelemetryFallback.cpuFanRpm,
     chassisFanRpm: isFiniteNumber(nextStats.chassisFanRpm) ? nextStats.chassisFanRpm : fanTelemetryFallback.chassisFanRpm,
@@ -503,9 +404,17 @@ setInterval(() => {
     gpuLoadPercent: isFiniteNumber(nextStats.gpuLoadPercent)
       ? nextStats.gpuLoadPercent
       : primaryGpu?.loadPercent ?? null,
-    cpuTelemetryFallback: extractCpuTelemetryFallback(raw.sensors),
+    cpuTelemetryFallback: cpuFallbackFromDesktop(cpuDesktop),
     fanTelemetryFallback,
-    gpus
+    gpus,
+    cpuDesktop,
+    disks: extractDisks(raw.sensors),
+    network: fromLibreNet.length > 0 ? fromLibreNet : osNetwork,
+    fans: extractFans(raw.sensors),
+    temperatures: extractTemperatures(raw.sensors),
+    powers: extractPowers(raw.sensors),
+    clocks: extractClocks(raw.sensors),
+    voltages: extractVoltages(raw.sensors)
   };
   cachedMemory = readMemoryTelemetry();
 
@@ -522,6 +431,7 @@ app.get("/cpu", (_req, res) => {
     cpuTemperatureC: cachedStats.cpuTemperatureC,
     cpuTelemetryFallback: cachedStats.cpuTelemetryFallback,
     fanTelemetryFallback: cachedStats.fanTelemetryFallback,
+    cpuDesktop: cachedStats.cpuDesktop,
     cpuTemperatureSource: cachedStats.source,
     cpuTemperatureNote: cachedStats.note,
     unit: "%",
@@ -564,18 +474,28 @@ app.get("/diag/runtime", (_req, res) => {
 app.get("/", (_req, res) => {
   res.json({
     status: "online",
-    endpoints: ["/stats", "/cpu", "/sensors", "/gpus", "/diag/runtime", "/tv"],
+    endpoints: ["/stats", "/cpu", "/sensors", "/gpus", "/diag/runtime", "/tv", "/desktop"],
     refreshMs,
     source: cachedStats.source
   });
 });
 
-const tvDashboardDir = (process as any).pkg
-  ? path.join(path.dirname(process.execPath), "tv-dashboard")
-  : path.resolve(__dirname, "../../tv-dashboard");
+function dashboardDir(name: string): string {
+  return (process as any).pkg
+    ? path.join(path.dirname(process.execPath), name)
+    : path.resolve(__dirname, `../../${name}`);
+}
+
+const tvDashboardDir = dashboardDir("tv-dashboard");
 app.use("/tv", express.static(tvDashboardDir, { extensions: ["html"] }));
 app.get("/tv", (_req, res) => {
   res.sendFile(path.join(tvDashboardDir, "index.html"));
+});
+
+const desktopDashboardDir = dashboardDir("desktop-dashboard");
+app.use("/desktop", express.static(desktopDashboardDir, { extensions: ["html"] }));
+app.get("/desktop", (_req, res) => {
+  res.sendFile(path.join(desktopDashboardDir, "index.html"));
 });
 
 io.on("connection", (socket) => {
@@ -600,5 +520,7 @@ process.on("SIGTERM", () => {
 
 httpServer.listen(port, () => {
   console.log(`Servidor de hardware ativo em http://localhost:${port}`);
+  console.log(`TV:      http://localhost:${port}/tv`);
+  console.log(`Desktop: http://localhost:${port}/desktop`);
   console.log(`Loop de leitura configurado para ${refreshMs}ms`);
 });

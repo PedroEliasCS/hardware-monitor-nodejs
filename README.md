@@ -59,7 +59,7 @@ Artifacts are written to `release/`:
 
 Run:
 
-- `release/hardware-monitor.exe` (then open `http://localhost:3100/tv`)
+- `release/hardware-monitor.exe` (then open `http://localhost:3100/tv` or `http://localhost:3100/desktop`)
 
 ## TV Dashboard (Socket.IO + HTML/CSS)
 
@@ -76,6 +76,18 @@ Socket events:
 
 - `hello`: basic config payload (`target`, `refreshMs`, `timestamp`)
 - `stats`: aggregated telemetry payload (same shape as `GET /stats`)
+
+## Desktop Dashboard (large screen)
+
+A denser color dashboard for a PC monitor or a TV used as a wall display:
+
+- CPU / GPU / RAM rings and 120s graphs
+- Per-core load, temperatures, fans, power
+- Disks, network throughput, top processes
+
+Open:
+
+- `http://localhost:3100/desktop`
 
 ## Important Notes
 

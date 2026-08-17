@@ -55,8 +55,9 @@ run("npm", ["run", "native:build", "-w", "@hardware-monitor/native-monitor"]);
 console.log("==> Preparing release folder...");
 emptyDir(releaseDir);
 
-console.log("==> Copying tv-dashboard...");
+console.log("==> Copying dashboards...");
 copyDir(path.join(repoRoot, "apps", "tv-dashboard"), path.join(releaseDir, "tv-dashboard"));
+copyDir(path.join(repoRoot, "apps", "desktop-dashboard"), path.join(releaseDir, "desktop-dashboard"));
 
 console.log("==> Copying Socket.IO client bundle...");
 const socketIoClientDist = path.join(repoRoot, "node_modules", "socket.io", "client-dist", "socket.io.js");
@@ -67,6 +68,7 @@ if (!exists(socketIoClientDist)) {
   );
 }
 copyFile(socketIoClientDist, path.join(releaseDir, "tv-dashboard", "socket.io.js"));
+copyFile(socketIoClientDist, path.join(releaseDir, "desktop-dashboard", "socket.io.js"));
 
 console.log("==> Copying native runtime binaries...");
 copyDir(path.join(repoRoot, "packages", "native-monitor", "lib"), path.join(releaseDir, "native-monitor", "lib"));
@@ -111,7 +113,8 @@ run("npx", [
 console.log("");
 console.log("Done.");
 console.log(`- EXE: ${path.join(releaseDir, "hardware-monitor.exe")}`);
-console.log(`- Dashboard: ${path.join(releaseDir, "tv-dashboard")}`);
+console.log(`- TV dashboard: ${path.join(releaseDir, "tv-dashboard")}`);
+console.log(`- Desktop dashboard: ${path.join(releaseDir, "desktop-dashboard")}`);
 console.log(`- Native runtime: ${path.join(releaseDir, "native-monitor")}`);
 console.log("");
 console.log("Run:");
